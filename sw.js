@@ -1,6 +1,6 @@
 /* Libreta service worker: keeps the app on the device so it opens without internet.
    Bump V on every release so open apps pick up the new version. */
-const V='libreta-5';
+const V='libreta-6';
 const SHELL=['./','./index.html','./manifest.webmanifest','./icon-192.png','./icon-512.png','./apple-touch-icon.png'];
 const FONTS=['fonts.googleapis.com','fonts.gstatic.com'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(V).then(c=>c.addAll(SHELL)).then(()=>self.skipWaiting()))});
