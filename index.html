@@ -78,7 +78,7 @@ h1{font:800 clamp(34px,9vw,46px)/1.05 "Schibsted Grotesk",sans-serif;margin:18px
  background:linear-gradient(var(--hi),var(--hi)) 12px 60%/0 40% no-repeat;animation:sweep .45s ease-out forwards}
 @keyframes sweep{to{background-size:calc(100% - 28px) 40%}}
 @media(prefers-reduced-motion:reduce){.done .tx{animation:none;background-size:calc(100% - 28px) 40%}.row{transition:none}}
-.tail{min-height:calc(var(--L)*4);cursor:text;flex-wrap:wrap}
+.tail{min-height:40vh;cursor:text}
 .add+.add{margin-left:12px}
 .k-img{grid-template-columns:44px 1fr 44px;padding:6px 0}
 .k-img img{width:100%;max-height:420px;object-fit:contain;object-position:left;border-radius:10px;background:var(--line);min-height:80px;cursor:zoom-in;display:block}
@@ -147,7 +147,7 @@ header.ed .lbl,header.ed #menuBtn{display:none}
  <div class="page" id="page">
   <input class="ttl" id="title" placeholder="Título" enterkeyhint="next" autocomplete="off">
   <div id="items"></div>
-  <div class="tail" id="tail"><button class="add" id="addBtn"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Añadir</button><button class="add" id="photoBtn" type="button"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Foto</button></div>
+  <div class="tail" id="tail" aria-label="Toca para escribir al final"></div>
   <input type="file" id="pick" accept="image/*" hidden>
  </div>
 </section>
@@ -361,7 +361,6 @@ $('#pick').addEventListener('change',async e=>{
  const r=row(it),ref=photoAfter&&rowEl(photoAfter);if(ref)ref.after(r);else items.appendChild(r);
  const nxt=n.items[i+2];if(!nxt||nxt.k==='img'||nxt.k==='sep')addAfter(n,i+1,'text');else touch(n);
 });
-$('#photoBtn').addEventListener('click',e=>{e.stopPropagation();pickPhoto(null)});
 let enterDone=false;
 const items=$('#items');
 items.addEventListener('keydown',e=>{
