@@ -49,9 +49,9 @@ h1{font:800 clamp(34px,9vw,46px)/1.05 "Schibsted Grotesk",sans-serif;margin:18px
 .empty{color:var(--mut);padding:40px 4px;text-align:center}
 .thumb{position:fixed;left:0;right:0;bottom:0;z-index:6;display:flex;gap:10px;justify-content:center;
  padding:12px max(16px,env(safe-area-inset-left)) calc(14px + env(safe-area-inset-bottom));background:linear-gradient(transparent,var(--paper) 35%)}
-.big{min-height:54px;padding:0 22px;border-radius:16px;font-weight:700;font-size:17px;display:inline-flex;align-items:center;gap:8px;background:var(--card);border:1.5px solid var(--ink)}
+.big{min-height:44px;padding:0 16px;border-radius:12px;font-weight:700;font-size:15px;display:inline-flex;align-items:center;gap:8px;background:var(--card);border:1.5px solid var(--ink)}
 .big.p{background:var(--btn);color:var(--btnink);border-color:var(--btn)}
-.big svg{width:20px;height:20px}
+.big svg{width:17px;height:17px}
 /* editor page */
 .page{max-width:760px;margin:0 auto;min-height:calc(100dvh - 70px);padding-bottom:160px}
 .ttl{display:block;width:100%;border:0;background:transparent;color:var(--ink);font:800 30px/1.2 "Schibsted Grotesk",sans-serif;
@@ -77,14 +77,15 @@ h1{font:800 clamp(34px,9vw,46px)/1.05 "Schibsted Grotesk",sans-serif;margin:18px
 .zoom{position:fixed;inset:0;z-index:30;background:#000e;display:grid;place-items:center;padding:12px}
 .zoom img{max-width:100%;max-height:100%;object-fit:contain}
 .tail{min-height:40vh;cursor:text}
-/* format buttons live in the sticky header while typing (always visible, also on iPhone) */
-.fmt{display:flex;gap:2px}
-.fmt button{width:42px;height:44px;border-radius:10px;display:grid;place-items:center;font:800 17px/1 "Schibsted Grotesk",sans-serif}
+/* slim format bar: rides on top of the on-screen keyboard (bottom of the window on a PC) */
+.kbar{position:fixed;left:0;right:0;top:0;z-index:9;height:42px;display:flex;align-items:center;justify-content:space-between;
+ padding:0 max(6px,env(safe-area-inset-left));background:var(--card);border-top:1px solid var(--line);will-change:transform}
+.fmt{display:flex;gap:0}
+.fmt button,.kbtn{width:40px;height:40px;border-radius:8px;display:grid;place-items:center;color:var(--ink);font:800 15px/1 "Schibsted Grotesk",sans-serif}
 .fmt button.on{background:var(--line)}
 .fmt.off button:not([data-k=img]){opacity:.3;pointer-events:none}
-.fmt svg{width:22px;height:22px}
-header.ed .lbl,header.ed #menuBtn{display:none}
-@media(max-width:380px){.fmt button{width:38px}header.ed .hb{padding:0 8px}}
+.fmt svg,.kbtn svg{width:19px;height:19px}
+.kbtn{color:var(--mut)}
 /* toast + sheet */
 .toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:12;background:var(--btn);color:var(--btnink);
  border-radius:14px;padding:6px 6px 6px 16px;display:flex;align-items:center;gap:10px;max-width:calc(100vw - 24px);box-shadow:0 8px 24px #0003}
@@ -99,7 +100,7 @@ header.ed .lbl,header.ed #menuBtn{display:none}
 .sheet label{display:grid;gap:6px;padding:8px 12px;font-size:15px;color:var(--mut)}
 .sheet input:not([type=checkbox]){font:inherit;font-size:16px;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--paper);color:var(--ink);width:100%}
 .banner{margin:12px 0 4px;padding:12px 14px;border-radius:12px;background:var(--card);border:1px solid var(--line);display:flex;gap:10px;align-items:center;justify-content:space-between;font-size:15px}
-.banner button{font-weight:700;min-height:40px;padding:0 12px;border-radius:10px;background:var(--btn);color:var(--btnink);white-space:nowrap}
+.banner button{flex:none;font-weight:700;min-height:40px;padding:0 12px;border-radius:10px;background:var(--btn);color:var(--btnink);white-space:nowrap}
 .sheet select{font:inherit;font-size:16px;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--paper);color:var(--ink)}
 .sheet .chk{display:flex;align-items:center;justify-content:space-between;color:var(--ink);font-size:16px;min-height:44px}
 .sheet .chk input{width:22px;height:22px;accent-color:var(--ink)}
@@ -116,22 +117,13 @@ header.ed .lbl,header.ed #menuBtn{display:none}
   <ul class="nl" id="nl"></ul>
  </div>
  <div class="thumb">
-  <button class="big p" id="newNote"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Nota nueva</button>
+  <button class="big p" id="newNote"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Nueva</button>
  </div>
 </section>
 
 <section id="vNote" class="hide">
  <header id="nh"><button class="hb" id="back" aria-label="Volver a notas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg><span class="lbl">Notas</span></button>
-  <div class="fmt hide" id="fmt">
-   <button data-k="task" aria-label="Tarea"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="4" y="4" width="16" height="16" rx="4"/></svg></button>
-   <button data-k="dot" aria-label="Punto"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="12" r="3.5"/></svg></button>
-   <button data-k="h" aria-label="Encabezado">H</button>
-   <button data-k="text" aria-label="Texto normal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6h12M12 6v13"/></svg></button>
-   <button data-k="img" aria-label="Añadir foto"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></button>
-   <button data-k="sep" aria-label="Separador"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M3 12h18"/></svg></button>
-  </div>
   <span class="sp"></span>
-  <button class="hb done-btn hide" id="okTop">Listo</button>
   <button class="hb" id="menuBtn" aria-label="Opciones de la nota"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button></header>
  <div class="page" id="page">
   <input class="ttl" id="title" placeholder="Título" enterkeyhint="next" autocomplete="off">
@@ -141,6 +133,17 @@ header.ed .lbl,header.ed #menuBtn{display:none}
  </div>
 </section>
 
+<div class="kbar hide" id="kbar">
+ <div class="fmt" id="fmt">
+   <button data-k="task" aria-label="Tarea"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="4" y="4" width="16" height="16" rx="4"/></svg></button>
+   <button data-k="dot" aria-label="Punto"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="12" r="3.5"/></svg></button>
+   <button data-k="h" aria-label="Encabezado">H</button>
+   <button data-k="text" aria-label="Texto normal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6h12M12 6v13"/></svg></button>
+   <button data-k="img" aria-label="Añadir foto"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></button>
+   <button data-k="sep" aria-label="Separador"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M3 12h18"/></svg></button>
+  </div>
+ <button class="kbtn" id="okTop" aria-label="Ocultar teclado"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M7 10h1M11 10h2M16 10h1M8 14h8"/><path d="M9 18l3 3 3-3"/></svg></button>
+</div>
 <div class="toast hide" id="toast"><span id="toastTx"></span><button id="toastBtn">Deshacer</button></div>
 <div class="veil hide" id="veil"><div class="sheet" id="sheet"></div></div>
 
@@ -267,7 +270,7 @@ function renderList(){
   const its=n.items||[],tasks=its.filter(i=>i.k==='task'),open=tasks.filter(i=>!i.d).length;
   const meta=(tasks.length?(open?open+(open==1?' pendiente':' pendientes'):'todo hecho'):(its.filter(i=>i.t.trim()).length+' líneas'))+' · '+ago(n.updated);
   return `<li><button data-id="${esc(n.id)}"><b>${n.pinned?'<span class="pin">● </span>':''}${esc(nameOf(n))}</b><small>${esc(meta)}</small></button></li>`}).join('')
-  :`<li class="empty">${q?'Nada coincide con la búsqueda.':'Aún no hay notas. Empieza con una lista abajo.'}</li>`;
+  :`<li class="empty">${q?'Nada coincide con la búsqueda.':'Aún no hay notas. Pulsa Nueva para empezar.'}</li>`;
 }
 $('#nl').addEventListener('click',e=>{const b=e.target.closest('button[data-id]');if(b)open(b.dataset.id)});
 $('#q').addEventListener('input',renderList);
@@ -456,7 +459,7 @@ items.addEventListener('keydown',e=>{
  if((e.key==='ArrowUp'||e.key==='ArrowDown')&&e.altKey&&!mod&&!e.shiftKey){e.preventDefault();moveBlocks(e.key==='ArrowUp'?-1:1);return}
  if(e.key==='ArrowUp'&&!e.shiftKey&&!e.altKey&&!mod&&getSelection().isCollapsed){
   const c=caretInfo();if(c&&c.b===items.firstElementChild){const rr=getSelection().getRangeAt(0).getBoundingClientRect(),br=c.b.getBoundingClientRect();
-   if(!rr.height||rr.top-br.top<20){e.preventDefault();const ti=$('#title');ti.focus();ti.setSelectionRange(ti.value.length,ti.value.length)}}}
+   if(!rr.height||rr.top-br.top<20){e.preventDefault();titleField(true);const ti=$('#title');ti.focus();ti.setSelectionRange(ti.value.length,ti.value.length)}}}
 });
 /* tick boxes and the × buttons: never move the caret or pop the keyboard */
 function markerHit(e){const b=e.target&&e.target.closest&&e.target.closest('.row');if(!b||b.parentNode!==items||kindOf(b)!=='task')return null;
@@ -515,13 +518,21 @@ function toast(txt,undo){const t=$('#toast');$('#toastTx').textContent=txt;t.cla
 
 /* ---------- format buttons (in the sticky header) ---------- */
 const fmt=$('#fmt');
-function edUI(on){fmt.classList.toggle('hide',!on);$('#okTop').classList.toggle('hide',!on);$('#nh').classList.toggle('ed',on)}
+const kbar=$('#kbar'),vv=window.visualViewport;
+function placeBar(){if(kbar.classList.contains('hide'))return;const top=(vv?vv.offsetTop+vv.height:innerHeight)-kbar.offsetHeight;kbar.style.transform='translateY('+Math.round(top)+'px)';
+ const t=$('#toast');t.style.bottom='auto';t.style.top=Math.round(top-58)+'px'}
+function edUI(on){kbar.classList.toggle('hide',!on);if(on){placeBar();let n=0;const f=()=>{placeBar();if(++n<30)requestAnimationFrame(f)};requestAnimationFrame(f)}else{const t=$('#toast');t.style.top='';t.style.bottom=''}}
+if(vv){vv.addEventListener('resize',placeBar);vv.addEventListener('scroll',placeBar)}addEventListener('scroll',placeBar,{passive:true});addEventListener('resize',placeBar);
+/* while writing in the note the title stops being a form field, so iOS's arrow keys above the keyboard don't jump to it */
+const ttl=$('#title');function titleField(on){ttl.readOnly=!on;ttl.tabIndex=on?0:-1}
+items.addEventListener('focus',()=>titleField(false));items.addEventListener('blur',()=>titleField(true));
+ttl.addEventListener('pointerdown',()=>titleField(true));ttl.addEventListener('touchstart',()=>titleField(true),{passive:true});
 function markKb(){const bs=document.activeElement===items?selBlocks():[],ks=new Set(bs.map(kindOf));fmt.querySelectorAll('[data-k]').forEach(x=>x.classList.toggle('on',ks.size===1&&ks.has(x.dataset.k)))}
 document.addEventListener('focusin',e=>{if(cur&&editing())edUI(true);fmt.classList.toggle('off',e.target.id==='title');markKb()});
 document.addEventListener('focusout',()=>setTimeout(()=>{if(!editing()){edUI(false);if(pendingRemote)renderEditor()}},120));
 document.addEventListener('selectionchange',()=>{if(cur&&document.activeElement===items)markKb()});
-fmt.addEventListener('pointerdown',e=>e.preventDefault());
-fmt.addEventListener('mousedown',e=>e.preventDefault());
+kbar.addEventListener('pointerdown',e=>e.preventDefault());
+kbar.addEventListener('mousedown',e=>e.preventDefault());
 fmt.addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(!b)return;const k=b.dataset.k;
  if(k==='img')return pickPhoto();
  if(document.activeElement!==items)return;
