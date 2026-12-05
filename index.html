@@ -23,7 +23,7 @@
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;background:var(--paper);color:var(--ink)}
 html{scroll-padding-top:96px;scroll-padding-bottom:40px}
-body{font:17px/1.5 "Atkinson Hyperlegible",system-ui,sans-serif;overflow-x:clip;min-height:100dvh}
+body{font:17px/1.5 var(--f,"Atkinson Hyperlegible"),system-ui,sans-serif;overflow-x:clip;min-height:100dvh}
 button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--margin);outline-offset:2px}
 .hide{display:none!important}
@@ -99,6 +99,7 @@ body.writing .page{padding-bottom:75vh}
 .toast span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:15px}
 .toast button{color:var(--hi);font-weight:700;min-height:40px;padding:0 12px}
 .veil{position:fixed;inset:0;background:#0006;z-index:20;display:flex;align-items:flex-end;justify-content:center}
+@media(min-width:700px){.veil{align-items:center;padding:24px}.veil .sheet{border-radius:20px;max-height:calc(100dvh - 48px);padding-bottom:22px}}
 .sheet{background:var(--card);width:min(560px,100%);max-height:88dvh;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;border-radius:20px 20px 0 0;padding:18px 18px calc(18px + env(safe-area-inset-bottom));display:grid;gap:6px}
 .sheet h2{font:800 22px/1.2 "Schibsted Grotesk",sans-serif;margin:0 0 6px}
 .sheet .it{min-height:50px;text-align:left;padding:0 12px;border-radius:12px;display:flex;align-items:center;justify-content:space-between;gap:12px}
@@ -161,7 +162,16 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const nid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const LS={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 let notes=LS.get('libreta.notes',{});
-const cfg=Object.assign({mode:'borrar',delay:4,swipe:true},LS.get('libreta.cfg',{}));
+const cfg=Object.assign({mode:'borrar',delay:4,swipe:true,font:'atkinson'},LS.get('libreta.cfg',{}));
+const FONTS={atkinson:['Atkinson Hyperlegible','Atkinson+Hyperlegible:wght@400;700','Clara (por defecto)'],
+ inter:['Inter','Inter:wght@400;600','Moderna'],
+ literata:['Literata','Literata:opsz,wght@7..72,400;7..72,600','De libro'],
+ mono:['JetBrains Mono','JetBrains+Mono:wght@400;600','Máquina de escribir'],
+ system:['','','La del sistema']};
+function applyFont(){const f=FONTS[cfg.font]||FONTS.atkinson;
+ if(f[1]&&!document.getElementById('font-'+cfg.font)){const l=document.createElement('link');l.id='font-'+cfg.font;l.rel='stylesheet';l.href='https://fonts.googleapis.com/css2?family='+f[1]+'&display=swap';document.head.appendChild(l)}
+ document.documentElement.style.setProperty('--f',f[0]?'"'+f[0]+'"':'system-ui')}
+applyFont();
 let cur=null,lastItem=null,pendingRemote=false;
 const timers=new Map();
 const dirty=new Set(LS.get('libreta.dirty',[]));      /* notes waiting to be uploaded */
@@ -592,6 +602,8 @@ $('#cfgBtn').onclick=async()=>{
   <select id="cMode"><option value="borrar">Se borra sola</option><option value="final">Se tacha y baja al final</option><option value="dejar">Se queda tachada</option></select></label>
  <label id="cDelayL">Tiempo antes de borrarla
   <select id="cDelay"><option value="2">2 segundos</option><option value="4">4 segundos</option><option value="8">8 segundos</option></select></label>
+ <label>Letra de las notas
+  <select id="cFont">${Object.entries(FONTS).map(([k,f])=>`<option value="${k}">${f[2]}</option>`).join('')}</select></label>
  <label class="chk">Deslizar hacia abajo oculta el teclado<input type="checkbox" id="cSwipe"></label>
  <h2 style="margin-top:14px">Sincronización</h2>
  <label>Repositorio privado de datos<input id="gRepo" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
@@ -601,6 +613,7 @@ $('#cfgBtn').onclick=async()=>{
   const m=$('#cMode'),d=$('#cDelay'),s=$('#cSwipe');m.value=cfg.mode;d.value=String(cfg.delay);s.checked=cfg.swipe;
   const sync=()=>{$('#cDelayL').classList.toggle('hide',m.value!=='borrar')};sync();
   m.onchange=()=>{cfg.mode=m.value;LS.set('libreta.cfg',cfg);sync()};d.onchange=()=>{cfg.delay=+d.value;LS.set('libreta.cfg',cfg)};s.onchange=()=>{cfg.swipe=s.checked;LS.set('libreta.cfg',cfg)};
+  const cf=$('#cFont');cf.value=cfg.font;cf.onchange=()=>{cfg.font=cf.value;LS.set('libreta.cfg',cfg);applyFont()};
   $('#gRepo').value=gh.repo;$('#gTok').value=gh.token;
   $('#gSave').onclick=async()=>{const msg=$('#gMsg'),repo=$('#gRepo').value.trim().replace(/^https:\/\/github\.com\//,'').replace(/\/$/,''),token=$('#gTok').value.trim();
    if(!/^[\w.-]+\/[\w.-]+$/.test(repo)||!token){msg.textContent='Falta el repositorio (usuario/nombre) o el token.';return}
