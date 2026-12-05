@@ -86,6 +86,8 @@ h1{font:800 clamp(34px,9vw,46px)/1.05 "Schibsted Grotesk",sans-serif;margin:18px
 .fmt.off button:not([data-k=img]){opacity:.3;pointer-events:none}
 .fmt svg,.kbtn svg{width:19px;height:19px}
 .kbtn{color:var(--mut)}
+/* while writing there is always room below the note, so the line being typed can rise above the keyboard */
+body.writing .page{padding-bottom:75vh}
 /* toast + sheet */
 .toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:12;background:var(--btn);color:var(--btnink);
  border-radius:14px;padding:6px 6px 6px 16px;display:flex;align-items:center;gap:10px;max-width:calc(100vw - 24px);box-shadow:0 8px 24px #0003}
@@ -521,8 +523,15 @@ const fmt=$('#fmt');
 const kbar=$('#kbar'),vv=window.visualViewport;
 function placeBar(){if(kbar.classList.contains('hide'))return;const top=(vv?vv.offsetTop+vv.height:innerHeight)-kbar.offsetHeight;kbar.style.transform='translateY('+Math.round(top)+'px)';
  const t=$('#toast');t.style.bottom='auto';t.style.top=Math.round(top-58)+'px'}
-function edUI(on){kbar.classList.toggle('hide',!on);if(on){placeBar();let n=0;const f=()=>{placeBar();if(++n<30)requestAnimationFrame(f)};requestAnimationFrame(f)}else{const t=$('#toast');t.style.top='';t.style.bottom=''}}
-if(vv){vv.addEventListener('resize',placeBar);vv.addEventListener('scroll',placeBar)}addEventListener('scroll',placeBar,{passive:true});addEventListener('resize',placeBar);
+function edUI(on){kbar.classList.toggle('hide',!on);document.body.classList.toggle('writing',on);if(on){placeBar();let n=0;const f=()=>{placeBar();if(++n<30)requestAnimationFrame(f);else ensureCaret()};requestAnimationFrame(f)}else{const t=$('#toast');t.style.top='';t.style.bottom=''}}
+/* keep the line being typed visible between the top bar and the keyboard bar */
+let ecT=0;function ensureCaret(){cancelAnimationFrame(ecT);ecT=requestAnimationFrame(()=>{
+ if(kbar.classList.contains('hide')||document.activeElement!==items)return;const s=getSelection();if(!s.rangeCount)return;
+ let r=s.getRangeAt(0).getBoundingClientRect();if(!r.height){const b=blockOf(s.anchorNode)||(s.anchorNode===items?items.children[s.anchorOffset]:null);if(!b)return;r=b.getBoundingClientRect()}
+ const low=kbar.getBoundingClientRect().top-12,high=(vv?vv.offsetTop:0)+76;
+ if(r.bottom>low)scrollBy(0,Math.ceil(r.bottom-low));else if(r.top<high)scrollBy(0,Math.floor(r.top-high))})}
+document.addEventListener('selectionchange',()=>{if(document.activeElement===items)ensureCaret()});items.addEventListener('input',ensureCaret);
+if(vv){vv.addEventListener('resize',()=>{placeBar();ensureCaret()});vv.addEventListener('scroll',placeBar)}addEventListener('scroll',placeBar,{passive:true});addEventListener('resize',placeBar);
 /* while writing in the note the title stops being a form field, so iOS's arrow keys above the keyboard don't jump to it */
 const ttl=$('#title');function titleField(on){ttl.readOnly=!on;ttl.tabIndex=on?0:-1}
 items.addEventListener('focus',()=>titleField(false));items.addEventListener('blur',()=>titleField(true));
