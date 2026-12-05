@@ -201,8 +201,8 @@ async function pull(){
  if(r.status===404)throw new AuthErr();
  if(!r.ok)throw new Error('http');
  const head=(await r.text()).trim();if(head===lastHead)return;
- const t=await call('git/trees/'+head+'?recursive=1');if(!t.ok)throw new Error('http');
- const remote={};for(const e of (await t.json()).tree){const m=e.type==='blob'&&e.path.match(/^notes\/(.+)\.json$/);if(m)remote[m[1]]=e.sha}
+ const t=await call('git/trees/'+head+'?recursive=1');let tree=[];if(t.ok)tree=(await t.json()).tree||[];else if(t.status!==404)throw new Error('http');
+ const remote={};for(const e of tree){const m=e.type==='blob'&&e.path.match(/^notes\/(.+)\.json$/);if(m)remote[m[1]]=e.sha}
  let changed=false,curChanged=false;
  for(const id in remote){
   const sha=remote[id],l=notes[id];
@@ -278,8 +278,9 @@ function renderList(){
 }
 $('#nl').addEventListener('click',e=>{const b=e.target.closest('button[data-id]');if(b)open(b.dataset.id)});
 $('#q').addEventListener('input',renderList);
+const fresh=new Set();
 function newNote(kind){
- const id=nid(),n={id,title:'',items:[{id:nid(),k:kind,t:'',d:false}],created:Date.now(),updated:Date.now(),pinned:false};
+ const id=nid();fresh.add(id);const n={id,title:'',items:[{id:nid(),k:kind,t:'',d:false}],created:Date.now(),updated:Date.now(),pinned:false};
  notes[id]=n;touch(n);open(id,true);
 }
 $('#newNote').onclick=()=>newNote('text');
@@ -304,7 +305,7 @@ function open(id,fresh){
 function close(){
  if(document.activeElement)document.activeElement.blur();
  const n=note();
- if(n&&!n.title.trim()&&!n.items.some(i=>i.t.trim()||i.k==='img'))removeNote(cur);
+ if(n&&fresh.has(cur)&&!n.title.trim()&&!n.items.some(i=>i.t.trim()||i.k==='img'))removeNote(cur);
  cur=null;$('#vNote').classList.add('hide');$('#vList').classList.remove('hide');edUI(false);renderList();
 }
 $('#back').onclick=close;
@@ -377,6 +378,7 @@ function redo(){if(!fut.length)return;hist.push(snap());applyState(fut.pop())}
 function sync2model(){
  const n=note();if(!n)return;normalize();
  const its=[];for(const b of items.children){const k=kindOf(b),it={id:b.dataset.id,k,t:textOf(b),d:k==='task'&&b.classList.contains('done')};if(k==='img')it.p=b.dataset.p;its.push(it)}
+ if(its.some(i=>i.t.trim()||i.k==='img'))fresh.delete(n.id);
  const now=Date.now(),before=lastState;n.items=its;const after=snap();
  if(before&&before.items!==after.items){if(!(typing&&wasTyping&&now-lastPush<1500)){hist.push(before);if(hist.length>200)hist.shift()}lastPush=now;wasTyping=typing;fut=[];lastState=after}else if(!before)lastState=after;else lastState.c=after.c;
  typing=false;
@@ -476,7 +478,7 @@ items.addEventListener('click',e=>{
  const x=e.target.closest('.x');if(x){removeAtom(x.closest('.row'));if(!hadFocus)items.blur();return}
  const im=e.target.closest('.k-img img');if(im&&im.src){const z=document.createElement('div');z.className='zoom';const big=document.createElement('img');big.src=im.src;z.append(big);z.onclick=()=>z.remove();document.body.append(z)}
 });
-$('#title').addEventListener('input',e=>{note().title=e.target.value;touch(note())});
+$('#title').addEventListener('input',e=>{note().title=e.target.value;if(e.target.value.trim())fresh.delete(cur);touch(note())});
 $('#title').addEventListener('keydown',e=>{if(e.key==='Enter'||(e.key==='ArrowDown'&&!e.shiftKey)){e.preventDefault();
  let b=items.firstElementChild;while(b&&isAtom(b))b=b.nextElementSibling;if(!b){b=row({id:nid(),k:'text',t:''});items.prepend(b);sync2model()}setCaret(b,0)}});
 function addItem(){
