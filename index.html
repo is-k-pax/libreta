@@ -142,12 +142,12 @@ body.writing .page{padding-bottom:75vh}
 
 <div class="kbar hide" id="kbar">
  <div class="fmt" id="fmt">
-   <button data-k="task" aria-label="Tarea"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="4" y="4" width="16" height="16" rx="4"/></svg></button>
-   <button data-k="dot" aria-label="Punto"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="12" r="3.5"/></svg></button>
-   <button data-k="h" aria-label="Encabezado">H</button>
-   <button data-k="text" aria-label="Texto normal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6h12M12 6v13"/></svg></button>
+   <button data-k="task" aria-label="Tarea" title="Tarea (Alt+1)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="4" y="4" width="16" height="16" rx="4"/></svg></button>
+   <button data-k="dot" aria-label="Punto" title="Punto (Alt+2)"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="12" r="3.5"/></svg></button>
+   <button data-k="h" aria-label="Encabezado" title="Encabezado (Alt+3)">H</button>
+   <button data-k="text" aria-label="Texto normal" title="Texto normal (Alt+0)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6h12M12 6v13"/></svg></button>
    <button data-k="img" aria-label="Añadir foto"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></button>
-   <button data-k="sep" aria-label="Separador"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M3 12h18"/></svg></button>
+   <button data-k="sep" aria-label="Separador" title="Separador (Alt+-)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M3 12h18"/></svg></button>
   </div>
  <button class="kbtn" id="okTop" aria-label="Ocultar teclado"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M7 10h1M11 10h2M16 10h1M8 14h8"/><path d="M9 18l3 3 3-3"/></svg></button>
 </div>
@@ -440,6 +440,9 @@ function moveBlocks(dir){
 items.addEventListener('beforeinput',e=>{
  const t=e.inputType||'',s=getSelection();
  if(t.startsWith('format')){e.preventDefault();return}
+ if(t==='insertText'&&e.data===' '&&s.isCollapsed){const c=caretInfo();if(c&&!isAtom(c.b)){const tx=textOf(c.b),pre=tx.slice(0,c.off);
+  const k=/^\[ ?\]$/.test(pre)?'task':/^[-*•]$/.test(pre)?'dot':/^#{1,3}$/.test(pre)?'h':null;
+  if(k){e.preventDefault();c.b.className='row k-'+k;setText(c.b,tx.slice(c.off));setCaret(c.b,0);sync2model();markKb();return}}}
  if(t==='historyUndo'){e.preventDefault();undo();return}
  if(t==='historyRedo'){e.preventDefault();redo();return}
  if(t==='insertParagraph'||t==='insertLineBreak'){e.preventDefault();splitAtCaret();return}
@@ -465,6 +468,8 @@ items.addEventListener('keydown',e=>{
  if(mod&&e.key.toLowerCase()==='z'){e.preventDefault();e.shiftKey?redo():undo();return}
  if(mod&&e.key.toLowerCase()==='y'){e.preventDefault();redo();return}
  if(e.key==='Enter'&&mod){e.preventDefault();const c=caretInfo();if(c)toggle(c.id);return}
+ const KEYK={Digit1:'task',Digit2:'dot',Digit3:'h',Digit0:'text',Minus:'sep',Numpad1:'task',Numpad2:'dot',Numpad3:'h',Numpad0:'text',NumpadSubtract:'sep'};
+ if(e.altKey&&!mod&&!e.shiftKey&&KEYK[e.code]){e.preventDefault();applyKind(KEYK[e.code]);return}
  if((e.key==='ArrowUp'||e.key==='ArrowDown')&&e.altKey&&!mod&&!e.shiftKey){e.preventDefault();moveBlocks(e.key==='ArrowUp'?-1:1);return}
  if(e.key==='ArrowUp'&&!e.shiftKey&&!e.altKey&&!mod&&getSelection().isCollapsed){
   const c=caretInfo();if(c&&c.b===items.firstElementChild){const rr=getSelection().getRangeAt(0).getBoundingClientRect(),br=c.b.getBoundingClientRect();
@@ -549,14 +554,15 @@ document.addEventListener('focusout',()=>setTimeout(()=>{if(!editing()){edUI(fal
 document.addEventListener('selectionchange',()=>{if(cur&&document.activeElement===items)markKb()});
 kbar.addEventListener('pointerdown',e=>e.preventDefault());
 kbar.addEventListener('mousedown',e=>e.preventDefault());
-fmt.addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(!b)return;const k=b.dataset.k;
+function applyKind(k){
  if(k==='img')return pickPhoto();
  if(document.activeElement!==items)return;
  if(k==='sep')return insertSep();
  const bs=selBlocks().filter(x=>!isAtom(x));if(!bs.length)return;
  const all=bs.every(x=>kindOf(x)===k),nk=all&&k!=='text'?'text':k;
  for(const x of bs)x.className='row k-'+nk+(nk==='task'&&x.classList.contains('done')?' done':'');
- sync2model();markKb()});
+ sync2model();markKb()}
+fmt.addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(b)applyKind(b.dataset.k)});
 const dismiss=()=>{const a=document.activeElement;if(a&&a.blur)a.blur()};
 $('#okTop').onclick=dismiss;
 let ty=null;
