@@ -89,6 +89,30 @@ h1{font:800 clamp(34px,9vw,46px)/1.05 "Schibsted Grotesk",sans-serif;margin:18px
 .fmt.off button:not([data-k=img]){opacity:.3;pointer-events:none}
 .fmt svg,.kbtn svg{width:19px;height:19px}
 .kbtn{color:var(--mut)}
+/* dates on lines: a small label on the right that is not part of the text */
+.row.due{padding-right:92px}
+.row.due::after{content:attr(data-due-l);position:absolute;right:10px;top:7px;font:600 12px/18px system-ui,sans-serif;padding:0 7px;border-radius:9px;
+ background:var(--line);color:var(--mut);pointer-events:none;letter-spacing:0;white-space:nowrap}
+.row.k-h.due::after{top:11px}
+.row.due-today::after{background:var(--hi);color:#16181d}
+.row.due-late::after{background:light-dark(#f6d9d4,#5a2a24);color:light-dark(#9b2c1f,#f3c1b8)}
+.row.flash{animation:flash 1.6s ease-out}
+@keyframes flash{from{background:light-dark(#fff3b0,#4a4220)}to{background:transparent}}
+/* date menu above the format bar */
+.dmenu{position:fixed;left:max(6px,env(safe-area-inset-left));z-index:10;background:var(--card);border:1px solid var(--line);border-radius:12px;
+ box-shadow:0 6px 24px #0002;padding:6px;display:flex;flex-wrap:wrap;gap:4px;max-width:min(380px,calc(100vw - 12px))}
+.dmenu .dh{width:100%;font-size:12px;color:var(--mut);padding:2px 6px 4px}
+.dmenu button,.dmenu label{position:relative;min-height:34px;padding:0 10px;border-radius:8px;background:var(--line);font-size:14px;display:inline-flex;align-items:center;cursor:pointer;color:var(--ink)}
+.dmenu .dq{background:none;color:var(--mut)}
+.dmenu input{position:absolute;inset:0;opacity:0;width:100%;pointer-events:none}
+/* "Para hoy" at the top of the list */
+.today{margin:14px 0 6px;border:1px solid var(--line);border-radius:12px;background:var(--card);overflow:hidden}
+.today h3{margin:0;padding:10px 14px 4px;font:700 13px/1.2 system-ui,sans-serif;color:var(--mut)}
+.today button{width:100%;text-align:left;padding:8px 14px;display:grid;grid-template-columns:22px 1fr auto;gap:8px;align-items:baseline;border-top:1px solid var(--line)}
+.today button:first-of-type{border-top:0}
+.today .m{color:var(--mut)}
+.today .w{font-size:12px;color:var(--mut);white-space:nowrap}
+.today .late{color:light-dark(#9b2c1f,#f3c1b8)}
 @media(hover:hover){[data-tip]{position:relative}
  [data-tip]:hover::after{content:attr(data-tip);position:absolute;bottom:calc(100% + 6px);left:50%;transform:translateX(-50%);white-space:nowrap;
   background:var(--btn);color:var(--btnink);font:500 12px/1 system-ui,sans-serif;padding:6px 8px;border-radius:6px;pointer-events:none;z-index:2}
@@ -126,6 +150,7 @@ body.writing .page{padding-bottom:75vh}
   <h1>Libreta</h1>
   <input class="search" id="q" type="search" placeholder="Buscar en tus notas" autocomplete="off">
   <div class="banner hide" id="ghBanner"><span>Conecta GitHub para sincronizar con tus otros dispositivos.</span><button id="ghGo">Conectar</button></div>
+  <div id="todayBox"></div>
   <ul class="nl" id="nl"></ul>
  </div>
  <div class="thumb">
@@ -151,11 +176,13 @@ body.writing .page{padding-bottom:75vh}
    <button data-k="dot" aria-label="Punto" data-tip="Punto (Alt+2)"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="12" r="3.5"/></svg></button>
    <button data-k="h" aria-label="Encabezado" data-tip="Encabezado (Alt+3)">H</button>
    <button data-k="text" aria-label="Texto normal" data-tip="Texto normal (Alt+0)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6h12M12 6v13"/></svg></button>
+   <button data-k="due" aria-label="Fecha" data-tip="Fecha (Alt+R)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5" width="16" height="15" rx="2.5"/><path d="M4 10h16M9 3v4M15 3v4"/></svg></button>
    <button data-k="img" aria-label="Añadir foto" data-tip="Foto"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></button>
    <button data-k="sep" aria-label="Separador" data-tip="Separador (Alt+-)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M3 12h18"/></svg></button>
   </div>
  <button class="kbtn" id="okTop" aria-label="Ocultar teclado" data-tip="Dejar de escribir (Esc)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M7 10h1M11 10h2M16 10h1M8 14h8"/><path d="M9 18l3 3 3-3"/></svg></button>
 </div>
+<div class="dmenu hide" id="dmenu"></div>
 <div class="toast hide" id="toast"><span id="toastTx"></span><button id="toastBtn">Deshacer</button></div>
 <div class="veil hide" id="veil"><div class="sheet" id="sheet"></div></div>
 
@@ -286,7 +313,24 @@ function ago(t){const s=(t-Date.now())/1000,a=Math.abs(s);
  if(a<60)return 'ahora';if(a<3600)return rtf.format(Math.round(s/60),'minute');if(a<86400)return rtf.format(Math.round(s/3600),'hour');
  if(a<604800)return rtf.format(Math.round(s/86400),'day');return new Date(t).toLocaleDateString('es',{day:'numeric',month:'short'})}
 function nameOf(n){return (n.title||'').trim()||((n.items||[]).find(i=>i.t.trim())||{}).t||'Sin título'}
+/* ---------- dates ---------- */
+const pad=n=>String(n).padStart(2,'0'),ymd=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const today=()=>ymd(new Date()),plusDays=n=>{const d=new Date();d.setDate(d.getDate()+n);return ymd(d)};
+const DOW=['dom','lun','mar','mié','jue','vie','sáb'],MON=['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
+function dueLabel(v){const d=new Date(v+'T00:00'),diff=Math.round((d-new Date(today()+'T00:00'))/864e5);
+ if(diff===0)return 'hoy';if(diff===1)return 'mañana';if(diff===-1)return 'ayer';if(diff>1&&diff<7)return DOW[d.getDay()];return d.getDate()+' '+MON[d.getMonth()]}
+function paintDue(b){b.classList.remove('due','due-today','due-late');const v=b.dataset.due;
+ if(!v||isAtom(b)){delete b.dataset.dueL;return}const t=today();b.classList.add('due');if(v===t)b.classList.add('due-today');else if(v<t)b.classList.add('due-late');b.dataset.dueL=dueLabel(v)}
+function renderToday(){
+ const box=$('#todayBox'),t=today(),list=[];
+ if(!$('#q').value.trim())for(const n of Object.values(notes))for(const i of (n.items||[]))if(i.due&&i.due<=t&&i.t.trim()&&!(i.k==='task'&&i.d))list.push({n,i});
+ list.sort((a,b)=>a.i.due<b.i.due?-1:a.i.due>b.i.due?1:0);
+ box.innerHTML=list.length?`<section class="today"><h3>Para hoy · ${list.length}</h3>${list.map(({n,i})=>`<button data-n="${esc(n.id)}" data-i="${esc(i.id)}"><span class="m">${i.k==='task'?'☐':i.k==='dot'?'•':'–'}</span><span>${esc(i.t)}</span><span class="w${i.due<t?' late':''}">${esc(nameOf(n))}${i.due<t?' · '+esc(dueLabel(i.due)):''}</span></button>`).join('')}</section>`:'';
+}
+$('#todayBox').addEventListener('click',e=>{const b=e.target.closest('button[data-n]');if(!b)return;open(b.dataset.n);
+ const r=rowEl(b.dataset.i);if(r){r.scrollIntoView({block:'center'});r.classList.remove('flash');void r.offsetWidth;r.classList.add('flash')}});
 function renderList(){
+ renderToday();
  const q=$('#q').value.trim().toLowerCase();
  const arr=Object.values(notes).filter(n=>!q||(n.title+' '+(n.items||[]).map(i=>i.t).join(' ')).toLowerCase().includes(q))
   .sort((a,b)=>(b.pinned-a.pinned)||(b.updated-a.updated));
@@ -335,7 +379,7 @@ function row(it){
   if(it.k==='img'){r.dataset.p=it.p||'';const im=document.createElement('img');im.alt='Foto';loadImg(it.p).then(d=>{if(d)im.src=d;else im.alt='Foto pendiente de descargar'});r.append(im)}
   else r.append(document.createElement('hr'));
   const x=document.createElement('button');x.className='x';x.type='button';x.tabIndex=-1;x.textContent='×';x.setAttribute('aria-label',it.k==='img'?'Quitar foto':'Quitar separador');r.append(x);return r}
- setText(r,it.t||'');return r}
+ setText(r,it.t||'');if(it.due){r.dataset.due=it.due;paintDue(r)}return r}
 function setText(b,t){if(t)b.textContent=t;else b.replaceChildren(document.createElement('br'))}
 function renderEditor(){
  const n=note();if(!n)return close();pendingRemote=false;
@@ -396,7 +440,7 @@ function undo(){if(!hist.length)return;fut.push(snap());applyState(hist.pop())}
 function redo(){if(!fut.length)return;hist.push(snap());applyState(fut.pop())}
 function sync2model(){
  const n=note();if(!n)return;normalize();
- const its=[];for(const b of items.children){const k=kindOf(b),it={id:b.dataset.id,k,t:textOf(b),d:k==='task'&&b.classList.contains('done')};if(k==='img')it.p=b.dataset.p;its.push(it)}
+ const its=[];for(const b of items.children){const k=kindOf(b),it={id:b.dataset.id,k,t:textOf(b),d:k==='task'&&b.classList.contains('done')};if(k==='img')it.p=b.dataset.p;else if(b.dataset.due&&!isAtom(b))it.due=b.dataset.due;its.push(it)}
  if(its.some(i=>i.t.trim()||i.k==='img'))fresh.delete(n.id);
  const now=Date.now(),before=lastState;n.items=its;const after=snap();
  if(before&&before.items!==after.items){if(!(typing&&wasTyping&&now-lastPush<1500)){hist.push(before);if(hist.length>200)hist.shift()}lastPush=now;wasTyping=typing;fut=[];lastState=after}else if(!before)lastState=after;else lastState.c=after.c;
@@ -417,13 +461,13 @@ function splitAtCaret(){
  deleteSel();const c=caretInfo();if(!c)return;const b=c.b,k=kindOf(b);
  if(isAtom(b)){const nb=row({id:nid(),k:'text',t:''});b.after(nb);setCaret(nb,0);sync2model();return}
  const txt=textOf(b);
- if(!txt.trim()&&k!=='text'){b.className='row k-text';setCaret(b,0);sync2model();return}
+ if(!txt.trim()&&k!=='text'){b.className='row k-text';delete b.dataset.due;paintDue(b);setCaret(b,0);sync2model();return}
  if(SEP.test(txt)){const sp=row({id:nid(),k:'sep'});b.replaceWith(sp);const nb=row({id:nid(),k:'text',t:''});sp.after(nb);setCaret(nb,0);sync2model();return}
- if(c.off===0&&txt){const nb=row({id:nid(),k,t:''});b.before(nb);setCaret(b,0);sync2model();return}
+ if(c.off===0&&txt){const nb=row({id:nid(),k,t:'',due:b.dataset.due});b.before(nb);setCaret(b,0);sync2model();return}
  setText(b,txt.slice(0,c.off));
- const nb=row({id:nid(),k:k==='h'?'text':k,t:txt.slice(c.off)});b.after(nb);setCaret(nb,0);sync2model()}
+ const nb=row({id:nid(),k:k==='h'?'text':k,t:txt.slice(c.off),due:b.dataset.due});b.after(nb);setCaret(nb,0);sync2model()}
 function backAtStart(b){
- const k=kindOf(b);if(k!=='text'){b.className='row k-text';setCaret(b,0,true);sync2model();return}
+ const k=kindOf(b);if(k!=='text'){b.className='row k-text';paintDue(b);setCaret(b,0,true);sync2model();return}
  const p=b.previousElementSibling;if(!p)return;
  if(isAtom(p)){removeAtom(p);return}
  const pl=textOf(p).length;setText(p,textOf(p)+textOf(b));b.remove();setCaret(p,pl);sync2model()}
@@ -442,7 +486,7 @@ function insertLines(lines){
  if(lines.length===1){setText(b,head+lines[0]+tail);setCaret(b,head.length+lines[0].length);sync2model();return}
  const strip=s=>s.replace(/^\s*([-*•·]|\[ ?\]|☐|☑)\s+/,'');
  setText(b,head+strip(lines[0]));let prev=b,last=b;
- for(const s of lines.slice(1)){const sep=SEP.test(s),nb=row({id:nid(),k:sep?'sep':kk,t:sep?'':strip(s)});prev.after(nb);prev=nb;if(!sep)last=nb}
+ for(const s of lines.slice(1)){const sep=SEP.test(s),nb=row({id:nid(),k:sep?'sep':kk,t:sep?'':strip(s),due:sep?'':b.dataset.due});prev.after(nb);prev=nb;if(!sep)last=nb}
  if(isAtom(prev)){const nb=row({id:nid(),k:kk,t:''});prev.after(nb);last=nb}
  const lt=textOf(last);setText(last,lt+tail);setCaret(last,lt.length);sync2model()}
 function insertSep(){
@@ -483,7 +527,8 @@ items.addEventListener('keydown',e=>{
  if(mod&&!e.shiftKey&&/^[biu]$/i.test(e.key)){e.preventDefault();return}
  if(mod&&e.key.toLowerCase()==='z'){e.preventDefault();e.shiftKey?redo():undo();return}
  if(mod&&e.key.toLowerCase()==='y'){e.preventDefault();redo();return}
- if(e.key==='Escape'){e.preventDefault();items.blur();return}
+ if(e.key==='Escape'){e.preventDefault();if(!dmenu.classList.contains('hide'))closeDue();else items.blur();return}
+ if(e.altKey&&!mod&&!e.shiftKey&&e.code==='KeyR'){e.preventDefault();openDue();return}
  if(e.key==='Enter'&&mod){e.preventDefault();const c=caretInfo();if(c)toggle(c.id);return}
  const KEYK={Digit1:'task',Digit2:'dot',Digit3:'h',Digit0:'text',Minus:'sep',Numpad1:'task',Numpad2:'dot',Numpad3:'h',Numpad0:'text',NumpadSubtract:'sep'};
  if(e.altKey&&!mod&&!e.shiftKey&&KEYK[e.code]){e.preventDefault();applyKind(KEYK[e.code]);return}
@@ -510,7 +555,7 @@ function addItem(){
  const last=items.lastElementChild;
  if(last&&!isAtom(last)&&!textOf(last).trim()){setCaret(last,0);return}
  const k=last&&(kindOf(last)==='task'||kindOf(last)==='dot')?kindOf(last):'text';
- const nb=row({id:nid(),k,t:''});items.appendChild(nb);setCaret(nb,0);sync2model()}
+ const nb=row({id:nid(),k,t:'',due:last&&!isAtom(last)&&k!=='text'?last.dataset.due:''});items.appendChild(nb);setCaret(nb,0);sync2model()}
 $('#tail').addEventListener('click',addItem);
 
 /* photos */
@@ -565,21 +610,41 @@ if(vv){vv.addEventListener('resize',()=>{placeBar();ensureCaret()});vv.addEventL
 const ttl=$('#title');function titleField(on){ttl.readOnly=!on;ttl.tabIndex=on?0:-1}
 items.addEventListener('focus',()=>titleField(false));items.addEventListener('blur',()=>titleField(true));
 ttl.addEventListener('pointerdown',()=>titleField(true));ttl.addEventListener('touchstart',()=>titleField(true),{passive:true});
-function markKb(){const bs=document.activeElement===items?selBlocks():[],ks=new Set(bs.map(kindOf));fmt.querySelectorAll('[data-k]').forEach(x=>x.classList.toggle('on',ks.size===1&&ks.has(x.dataset.k)))}
+function markKb(){const bs=document.activeElement===items?selBlocks():[],ks=new Set(bs.map(kindOf));fmt.querySelectorAll('[data-k]').forEach(x=>x.classList.toggle('on',ks.size===1&&ks.has(x.dataset.k)));const dk=fmt.querySelector('[data-k=due]');if(dk)dk.classList.toggle('on',bs.some(b=>b.dataset.due))}
 document.addEventListener('focusin',e=>{if(cur&&editing())edUI(true);fmt.classList.toggle('off',e.target.id==='title');markKb()});
-document.addEventListener('focusout',()=>setTimeout(()=>{if(!editing()){edUI(false);if(pendingRemote)renderEditor()}},120));
+document.addEventListener('focusout',()=>setTimeout(()=>{if(document.activeElement&&document.activeElement.id==='dpick')return;if(!editing()){edUI(false);closeDue();if(pendingRemote)renderEditor()}},120));
 document.addEventListener('selectionchange',()=>{if(cur&&document.activeElement===items)markKb()});
 kbar.addEventListener('pointerdown',e=>e.preventDefault());
 kbar.addEventListener('mousedown',e=>e.preventDefault());
 function applyKind(k){
  if(k==='img')return pickPhoto();
  if(document.activeElement!==items)return;
+ if(k==='due')return openDue();
  if(k==='sep')return insertSep();
  const bs=selBlocks().filter(x=>!isAtom(x));if(!bs.length)return;
  const all=bs.every(x=>kindOf(x)===k),nk=all&&k!=='text'?'text':k;
- for(const x of bs)x.className='row k-'+nk+(nk==='task'&&x.classList.contains('done')?' done':'');
+ for(const x of bs){x.className='row k-'+nk+(nk==='task'&&x.classList.contains('done')?' done':'');paintDue(x)}
  sync2model();markKb()}
 fmt.addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(b)applyKind(b.dataset.k)});
+const dmenu=$('#dmenu');let dueIds=[];
+function openDue(){
+ if(!dmenu.classList.contains('hide'))return closeDue();
+ dueIds=selBlocks().filter(x=>!isAtom(x)).map(x=>x.dataset.id);if(!dueIds.length)return;
+ const days=[['Hoy',plusDays(0)],['Mañana',plusDays(1)]];for(let i=2;i<7;i++){const v=plusDays(i),dd=new Date(v+'T00:00');days.push([DOW[dd.getDay()]+' '+dd.getDate(),v])}
+ const has=dueIds.some(id=>{const b=rowEl(id);return b&&b.dataset.due});
+ dmenu.innerHTML=`<div class="dh">${dueIds.length===1?'Fecha de esta línea':'Fecha de '+dueIds.length+' líneas'}</div>`+days.map(([l,v])=>`<button data-v="${v}">${l}</button>`).join('')+
+  `<label id="dother">Otra fecha…<input type="date" id="dpick" tabindex="-1"></label>`+(has?'<button data-v="" class="dq">Quitar fecha</button>':'');
+ dmenu.classList.remove('hide');dmenu.style.top=Math.max(8,kbar.getBoundingClientRect().top-dmenu.offsetHeight-6)+'px';
+ $('#dpick').addEventListener('change',e=>{if(e.target.value)setDue(e.target.value)});
+}
+function closeDue(){dmenu.classList.add('hide')}
+function setDue(v){
+ for(const id of dueIds){const b=rowEl(id);if(!b)continue;if(v)b.dataset.due=v;else delete b.dataset.due;paintDue(b)}
+ closeDue();sync2model();const b=rowEl(dueIds[dueIds.length-1]);if(b&&document.activeElement!==items)setCaret(b,null,true)}
+dmenu.addEventListener('pointerdown',e=>{if(!e.target.closest('#dother'))e.preventDefault()});
+dmenu.addEventListener('mousedown',e=>{if(!e.target.closest('#dother'))e.preventDefault()});
+dmenu.addEventListener('click',e=>{const b=e.target.closest('button[data-v]');if(b)return setDue(b.dataset.v);
+ if(e.target.closest('#dother')){e.preventDefault();const i=$('#dpick');try{i.showPicker()}catch(_){i.style.pointerEvents='auto';i.focus();i.click()}}});
 const dismiss=()=>{const a=document.activeElement;if(a&&a.blur)a.blur()};
 $('#okTop').onclick=dismiss;
 let ty=null;
@@ -591,7 +656,7 @@ const veil=$('#veil'),sheet=$('#sheet');
 function showSheet(html,bind){sheet.innerHTML=html;veil.classList.remove('hide');bind&&bind()}
 const hideSheet=()=>veil.classList.add('hide');
 veil.addEventListener('click',e=>{if(e.target===veil)hideSheet()});
-const asText=n=>[(n.title||'').trim(),...n.items.map(i=>i.k==='sep'?'----------':i.k==='img'?'[foto]':(i.k==='task'?(i.d?'☑ ':'☐ '):i.k==='dot'?'• ':'')+i.t)].filter((s,j)=>j||s).join('\n');
+const asText=n=>[(n.title||'').trim(),...n.items.map(i=>i.k==='sep'?'----------':i.k==='img'?'[foto]':(i.k==='task'?(i.d?'☑ ':'☐ '):i.k==='dot'?'• ':'')+i.t+(i.due?' ('+dueLabel(i.due)+')':''))].filter((s,j)=>j||s).join('\n');
 $('#menuBtn').onclick=()=>{dismiss();const n=note();
  showSheet(`<h2>${esc(nameOf(n))}</h2>
  <button class="it" id="mPin">${n.pinned?'Quitar de arriba':'Fijar arriba'}</button>
@@ -639,7 +704,7 @@ $('#ghBanner').classList.toggle('hide',!!gh.token);$('#ghGo').onclick=()=>$('#cf
 sync();
 setInterval(()=>{if(document.visibilityState==='visible')sync()},15000);
 addEventListener('online',()=>sync());addEventListener('offline',idleStatus);addEventListener('focus',()=>sync());
-document.addEventListener('visibilitychange',()=>sync());
+document.addEventListener('visibilitychange',()=>{sync();if(document.visibilityState==='visible'){if(cur)items.querySelectorAll('.row[data-due]').forEach(paintDue);else renderList()}});
 if('serviceWorker' in navigator){
  const had=!!navigator.serviceWorker.controller;navigator.serviceWorker.register('sw.js').catch(()=>{});
  /* a new version was published: reload as soon as nothing is being typed */
