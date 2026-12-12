@@ -365,12 +365,13 @@ function open(id,fresh){
  if(cfg.mode==='borrar'&&n.items.some(i=>i.d)){n.items=n.items.filter(i=>!i.d);if(!n.items.length)n.items.push({id:nid(),k:'text',t:'',d:false});touch(n)}
  $('#vList').classList.add('hide');$('#vNote').classList.remove('hide');scrollTo(0,0);renderEditor();
  if(fresh)$('#title').focus();
+ LS.set('libreta.view',{id,y:0});
 }
 function close(){
  if(document.activeElement)document.activeElement.blur();
  const n=note();
  if(n&&fresh.has(cur)&&!n.title.trim()&&!n.items.some(i=>i.t.trim()||i.k==='img'))removeNote(cur);
- cur=null;$('#vNote').classList.add('hide');$('#vList').classList.remove('hide');edUI(false);renderList();
+ cur=null;LS.set('libreta.view',null);$('#vNote').classList.add('hide');$('#vList').classList.remove('hide');edUI(false);renderList();
 }
 $('#back').onclick=close;
 function row(it){
@@ -669,7 +670,7 @@ $('#menuBtn').onclick=()=>{dismiss();const n=note();
   const c=$('#mClear');if(c)c.onclick=()=>{n.items=n.items.filter(i=>!i.d);if(!n.items.length)n.items.push({id:nid(),k:'task',t:'',d:false});touch(n);renderEditor();hideSheet()};
   $('#mDel').onclick=e=>{if(e.target.dataset.sure){removeNote(cur);cur=null;hideSheet();$('#vNote').classList.add('hide');$('#vList').classList.remove('hide');renderList()}else{e.target.dataset.sure=1;e.target.textContent='Toca otra vez para borrarla del todo'}};
  })};
-const APPV=19;
+const APPV=20;
 /* ---------- avisos (Web Push): the subscription is saved in the private repo; a GitHub Action sends the notifications ---------- */
 const VAPID='BGT0cCfjVpgA_iesYj1h7nMYxMFxWvOaGFZZfavVHgE4qhtXd9nfLDSDpcLpWittOwHHljCJ7Mmke-NcoZ9YAlw';
 const devId=LS.get('libreta.dev','')||(()=>{const v=nid();LS.set('libreta.dev',v);return v})();
@@ -743,6 +744,10 @@ $('#cfgBtn').onclick=async()=>{
 
 /* ---------- boot ---------- */
 renderList();idleStatus();
+/* reopen the note that was open when the app was closed or the phone dropped it from memory (like iPhone Notes) */
+{const v=LS.get('libreta.view',null);if(v&&v.id&&notes[v.id]){open(v.id);requestAnimationFrame(()=>scrollTo(0,v.y||0))}}
+const saveView=()=>{if(cur)LS.set('libreta.view',{id:cur,y:scrollY})};
+addEventListener('pagehide',saveView);document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')saveView()});
 $('#ghBanner').classList.toggle('hide',!!gh.token);$('#ghGo').onclick=()=>$('#cfgBtn').click();
 sync();
 setInterval(()=>{if(document.visibilityState==='visible')sync()},15000);
