@@ -116,7 +116,8 @@ h1{font:800 clamp(34px,9vw,46px)/1.05 "Schibsted Grotesk",sans-serif;margin:18px
 @media(hover:hover){[data-tip]{position:relative}
  [data-tip]:hover::after{content:attr(data-tip);position:absolute;bottom:calc(100% + 6px);left:50%;transform:translateX(-50%);white-space:nowrap;
   background:var(--btn);color:var(--btnink);font:500 12px/1 system-ui,sans-serif;padding:6px 8px;border-radius:6px;pointer-events:none;z-index:2}
- .kbtn[data-tip]:hover::after{left:auto;right:0;transform:none}}
+ .kbtn[data-tip]:hover::after{left:auto;right:0;transform:none}
+ #fmt button:first-child[data-tip]:hover::after{left:0;transform:none}}
 /* plain fill from the bar down behind the keyboard, so nothing of the note shows through iOS's glass bar */
 .kbar::after{content:"";position:absolute;left:0;right:0;top:100%;height:60vh;background:var(--card);pointer-events:none}
 /* while writing there is always room below the note, so the line being typed can rise above the keyboard */
@@ -668,6 +669,7 @@ $('#menuBtn').onclick=()=>{dismiss();const n=note();
   const c=$('#mClear');if(c)c.onclick=()=>{n.items=n.items.filter(i=>!i.d);if(!n.items.length)n.items.push({id:nid(),k:'task',t:'',d:false});touch(n);renderEditor();hideSheet()};
   $('#mDel').onclick=e=>{if(e.target.dataset.sure){removeNote(cur);cur=null;hideSheet();$('#vNote').classList.add('hide');$('#vList').classList.remove('hide');renderList()}else{e.target.dataset.sure=1;e.target.textContent='Toca otra vez para borrarla del todo'}};
  })};
+const APPV=19;
 /* ---------- avisos (Web Push): the subscription is saved in the private repo; a GitHub Action sends the notifications ---------- */
 const VAPID='BGT0cCfjVpgA_iesYj1h7nMYxMFxWvOaGFZZfavVHgE4qhtXd9nfLDSDpcLpWittOwHHljCJ7Mmke-NcoZ9YAlw';
 const devId=LS.get('libreta.dev','')||(()=>{const v=nid();LS.set('libreta.dev',v);return v})();
@@ -720,7 +722,8 @@ $('#cfgBtn').onclick=async()=>{
  <label class="chk">Avisarme de lo que toca hoy<input type="checkbox" id="pOn"></label>
  <label>Hora del aviso<select id="pHour">${Array.from({length:17},(_,i)=>i+6).map(h=>`<option value="${h}">${h}:00</option>`).join('')}</select></label>
  <button class="it" id="pTest"><b>Probar aviso</b></button>
- <p id="pMsg"></p>`,()=>{
+ <p id="pMsg"></p>
+ <p style="opacity:.45;font-size:12px;margin-top:14px">Versión ${APPV}</p>`,()=>{
   const m=$('#cMode'),d=$('#cDelay'),s=$('#cSwipe');m.value=cfg.mode;d.value=String(cfg.delay);s.checked=cfg.swipe;
   const sync=()=>{$('#cDelayL').classList.toggle('hide',m.value!=='borrar')};sync();
   m.onchange=()=>{cfg.mode=m.value;LS.set('libreta.cfg',cfg);sync()};d.onchange=()=>{cfg.delay=+d.value;LS.set('libreta.cfg',cfg)};s.onchange=()=>{cfg.swipe=s.checked;LS.set('libreta.cfg',cfg)};
