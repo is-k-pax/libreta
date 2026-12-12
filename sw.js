@@ -1,6 +1,6 @@
 /* Libreta service worker: keeps the app on the device so it opens without internet.
    Bump V on every release so open apps pick up the new version. */
-const V='libreta-17';
+const V='libreta-18';
 const SHELL=['./','./index.html','./manifest.webmanifest','./icon-192.png','./icon-512.png','./apple-touch-icon.png'];
 const FONTS=['fonts.googleapis.com','fonts.gstatic.com'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(V).then(c=>c.addAll(SHELL)).then(()=>self.skipWaiting()))});
@@ -16,3 +16,9 @@ self.addEventListener('fetch',e=>{
     return hit||net;   /* instant from the device, refreshed in the background */
   }));
 });
+
+/* avisos: show the notification sent by the GitHub Action, and open Libreta when it is tapped */
+self.addEventListener('push',e=>{let d={};try{d=e.data?e.data.json():{}}catch(_){d={body:e.data&&e.data.text()}}
+  e.waitUntil(self.registration.showNotification(d.title||'Libreta',{body:d.body||'',tag:d.tag||'libreta',icon:'icon-192.png',badge:'icon-192.png'}))});
+self.addEventListener('notificationclick',e=>{e.notification.close();
+  e.waitUntil(clients.matchAll({type:'window',includeUncontrolled:true}).then(cs=>{for(const c of cs)if('focus' in c)return c.focus();return clients.openWindow('./')}))});

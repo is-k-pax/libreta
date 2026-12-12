@@ -668,6 +668,40 @@ $('#menuBtn').onclick=()=>{dismiss();const n=note();
   const c=$('#mClear');if(c)c.onclick=()=>{n.items=n.items.filter(i=>!i.d);if(!n.items.length)n.items.push({id:nid(),k:'task',t:'',d:false});touch(n);renderEditor();hideSheet()};
   $('#mDel').onclick=e=>{if(e.target.dataset.sure){removeNote(cur);cur=null;hideSheet();$('#vNote').classList.add('hide');$('#vList').classList.remove('hide');renderList()}else{e.target.dataset.sure=1;e.target.textContent='Toca otra vez para borrarla del todo'}};
  })};
+/* ---------- avisos (Web Push): the subscription is saved in the private repo; a GitHub Action sends the notifications ---------- */
+const VAPID='BGT0cCfjVpgA_iesYj1h7nMYxMFxWvOaGFZZfavVHgE4qhtXd9nfLDSDpcLpWittOwHHljCJ7Mmke-NcoZ9YAlw';
+const devId=LS.get('libreta.dev','')||(()=>{const v=nid();LS.set('libreta.dev',v);return v})();
+let pcfg=Object.assign({on:false,hour:9},LS.get('libreta.push',{}));
+const pushOK=()=>'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;
+const b64u=s=>{const p='='.repeat((4-s.length%4)%4),r=atob((s+p).replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from(r,c=>c.charCodeAt(0))};
+async function fileSha(path){const r=await call('contents/'+path);return r.ok?(await r.json()).sha:null}
+async function putFile(path,obj,msg){const sha=await fileSha(path);const r=await call('contents/'+path,{method:'PUT',body:JSON.stringify(Object.assign({message:msg,content:enc(JSON.stringify(obj,null,1))},sha?{sha}:{}))});if(!r.ok)throw new Error('http '+r.status)}
+async function delFile(path,msg){const sha=await fileSha(path);if(!sha)return;await call('contents/'+path,{method:'DELETE',body:JSON.stringify({message:msg,sha})})}
+async function saveSub(){
+ const reg=await navigator.serviceWorker.ready;let sub=await reg.pushManager.getSubscription();
+ if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64u(VAPID)});
+ const ua=navigator.userAgent,dev=/iPhone|iPad/.test(ua)?'iPhone/iPad':/Android/.test(ua)?'Android':/Windows/.test(ua)?'PC Windows':'Otro';
+ await putFile('push/subs/'+devId+'.json',{subscription:sub.toJSON(),hour:pcfg.hour,tz:Intl.DateTimeFormat().resolvedOptions().timeZone||'Europe/Madrid',device:dev},'avisos: '+dev+' a las '+pcfg.hour)}
+function pushUI(){
+ const on=$('#pOn'),hr=$('#pHour'),tb=$('#pTest'),msg=$('#pMsg');
+ const say=t=>{msg.textContent=t};
+ if(!pushOK()){on.disabled=true;hr.disabled=true;tb.classList.add('hide');say(/iPhone|iPad/.test(navigator.userAgent)?'En el iPhone los avisos solo funcionan con Libreta añadida a la pantalla de inicio (iOS 16.4 o posterior). Si ya lo está, prueba a añadirla desde Safari.':'Este navegador no permite avisos.');return}
+ if(!gh.token){on.disabled=true;hr.disabled=true;tb.classList.add('hide');say('Conecta primero GitHub (arriba): los avisos se envían desde tu repositorio.');return}
+ on.checked=pcfg.on&&Notification.permission==='granted';hr.value=String(pcfg.hour);tb.classList.toggle('hide',!on.checked);
+ say(on.checked?'Activado en este dispositivo. Cada día a las '+pcfg.hour+':00 te aviso de lo que tenga fecha de hoy o esté atrasado (si no hay nada, no aviso).':'Cada dispositivo se activa por separado.');
+ on.onchange=async()=>{
+  if(on.checked){
+   say('Pidiendo permiso…');const perm=await Notification.requestPermission();
+   if(perm!=='granted'){on.checked=false;say(perm==='denied'?'Has bloqueado los avisos de Libreta. Para activarlos, permítelos en los ajustes de notificaciones del sistema.':'Sin permiso no puedo avisarte.');return}
+   try{say('Activando…');pcfg.on=true;pcfg.hour=+hr.value;await saveSub();LS.set('libreta.push',pcfg);pushUI()}
+   catch(e){pcfg.on=false;on.checked=false;say('No se pudo activar ('+(e.message||'error')+'). Comprueba la conexión e inténtalo otra vez.')}
+  }else{
+   try{say('Desactivando…');const reg=await navigator.serviceWorker.ready;const sub=await reg.pushManager.getSubscription();if(sub)await sub.unsubscribe();await delFile('push/subs/'+devId+'.json','avisos: desactivar')}catch(_){}
+   pcfg.on=false;LS.set('libreta.push',pcfg);pushUI()}
+ };
+ hr.onchange=async()=>{pcfg.hour=+hr.value;LS.set('libreta.push',pcfg);if(!pcfg.on)return;try{await saveSub();say('Hora cambiada: te aviso a las '+pcfg.hour+':00.')}catch(_){say('No se pudo guardar la hora. Inténtalo con conexión.')}};
+ tb.onclick=async()=>{try{say('Enviando…');await saveSub();await putFile('push/test.json',{at:Date.now(),dev:devId},'avisos: prueba');say('Pedido. El aviso de prueba suele tardar entre 30 segundos y un par de minutos en llegar.')}catch(e){say('No se pudo pedir la prueba ('+(e.message||'error')+').')}};
+}
 $('#cfgBtn').onclick=async()=>{
   showSheet(`<h2>Ajustes</h2>
  <label>Al marcar una tarea
@@ -681,12 +715,18 @@ $('#cfgBtn').onclick=async()=>{
  <label>Repositorio privado de datos<input id="gRepo" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
  <label>Token de GitHub<input id="gTok" type="password" autocomplete="off" placeholder="github_pat_…"></label>
  <button class="it" id="gSave"><b>Guardar y sincronizar</b></button>
- <p id="gMsg">${gh.token?'Conectada. Tus notas se guardan en este dispositivo y en tu repositorio privado.':'Sin conectar: las notas solo se guardan en este dispositivo.'}</p>`,()=>{
+ <p id="gMsg">${gh.token?'Conectada. Tus notas se guardan en este dispositivo y en tu repositorio privado.':'Sin conectar: las notas solo se guardan en este dispositivo.'}</p>
+ <h2 style="margin-top:14px">Avisos</h2>
+ <label class="chk">Avisarme de lo que toca hoy<input type="checkbox" id="pOn"></label>
+ <label>Hora del aviso<select id="pHour">${Array.from({length:17},(_,i)=>i+6).map(h=>`<option value="${h}">${h}:00</option>`).join('')}</select></label>
+ <button class="it" id="pTest"><b>Probar aviso</b></button>
+ <p id="pMsg"></p>`,()=>{
   const m=$('#cMode'),d=$('#cDelay'),s=$('#cSwipe');m.value=cfg.mode;d.value=String(cfg.delay);s.checked=cfg.swipe;
   const sync=()=>{$('#cDelayL').classList.toggle('hide',m.value!=='borrar')};sync();
   m.onchange=()=>{cfg.mode=m.value;LS.set('libreta.cfg',cfg);sync()};d.onchange=()=>{cfg.delay=+d.value;LS.set('libreta.cfg',cfg)};s.onchange=()=>{cfg.swipe=s.checked;LS.set('libreta.cfg',cfg)};
   const cf=$('#cFont');cf.value=cfg.font;cf.onchange=()=>{cfg.font=cf.value;LS.set('libreta.cfg',cfg);applyFont()};
   $('#gRepo').value=gh.repo;$('#gTok').value=gh.token;
+  pushUI();
   $('#gSave').onclick=async()=>{const msg=$('#gMsg'),repo=$('#gRepo').value.trim().replace(/^https:\/\/github\.com\//,'').replace(/\/$/,''),token=$('#gTok').value.trim();
    if(!/^[\w.-]+\/[\w.-]+$/.test(repo)||!token){msg.textContent='Falta el repositorio (usuario/nombre) o el token.';return}
    msg.textContent='Comprobando…';const old=gh;gh={repo,token};
